@@ -1,7 +1,7 @@
 import './style.css'
 import { MAX_GUESSES, MAX_HINTS, WORD_LENGTH, dailyAnswer, isValidWord, randomAnswer, scoreGuess, todayPuzzleNumber, type Mark } from './game'
 import { recordResult, refreshDailyStreak, save, store, type Mode, type SavedGame } from './storage'
-import { initScoreboard, openScoreboard, submitResult } from './scoreboard'
+import { hasTag, initScoreboard, openScoreboard, submitResult } from './scoreboard'
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T
 
@@ -301,11 +301,19 @@ async function submit() {
   if (won) {
     tiles.forEach((t, i) => setTimeout(() => t.classList.add('bounce'), i * 90))
     toast(PRAISE[game.guesses.length - 1], 1800)
-    setTimeout(openStats, 1700)
+    setTimeout(afterGame, 1700)
   } else if (lost) {
     toast(game.answer.toUpperCase(), 3000)
-    setTimeout(openStats, 2200)
+    setTimeout(afterGame, 2200)
   }
+}
+
+function afterGame() {
+  if (!hasTag() && !store.askedTag) {
+    store.askedTag = true
+    save()
+    openScoreboard(puzzle, dailyResult())
+  } else openStats()
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))

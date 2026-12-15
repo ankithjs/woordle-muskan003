@@ -2,6 +2,7 @@
 // Env (set automatically by Vercel's "Upstash for Redis" integration):
 //   KV_REST_API_URL + KV_REST_API_TOKEN  (or UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN)
 // Owner switch: set SCOREBOARD=off in Vercel to turn the scoreboard off for everyone.
+// Every player with a tag (an emoji, a name or letter, or both) appears on the board.
 
 type Cmd = (string | number)[]
 
@@ -47,6 +48,12 @@ export function cleanName(v: unknown): string {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 16)
+}
+
+const EMOJI_RE = /^\p{Extended_Pictographic}\uFE0F?(\u200D\p{Extended_Pictographic}\uFE0F?)*$/u
+export function cleanEmoji(v: unknown): string {
+  const e = String(v ?? '').trim()
+  return e.length <= 12 && EMOJI_RE.test(e) ? e : ''
 }
 
 /** Lower is better: guesses first, then hints used. A loss sorts last. */
@@ -96,7 +103,8 @@ export async function GET(req: Request): Promise<Response> {
         const p = people.get(id) ?? {}
         const wins = int(p.wins, 1e6)
         return {
-          name: p.name || 'Player',
+          name: p.name ?? '',
+          emoji: p.emoji ?? '',
           you: id === me,
           played: int(p.played, 1e6),
           wins,
@@ -108,7 +116,8 @@ export async function GET(req: Request): Promise<Response> {
     const today = dayP.map(([id, s]) => {
       const p = people.get(id) ?? {}
       return {
-        name: p.name || 'Player',
+        name: p.name ?? '',
+        emoji: p.emoji ?? '',
         you: id === me,
         won: s < 99,
         guesses: s < 99 ? Math.floor(s / 10) : null,
@@ -125,6 +134,7 @@ interface Body {
   action?: 'result' | 'remove'
   id?: string
   name?: string
+  emoji?: string
   totals?: { played?: number; wins?: number; guessTotal?: number; best?: number }
   daily?: { puzzle?: number; won?: boolean; guesses?: number; hints?: number }
 }
@@ -151,14 +161,15 @@ export async function POST(req: Request): Promise<Response> {
       return json({ ok: true })
     }
     const name = cleanName(b.name)
-    if (name.length < 2) return json({ error: 'name too short' }, 400)
+    const emoji = cleanEmoji(b.emoji)
+    if (!name && !emoji) return json({ error: 'pick an emoji, a name or a letter' }, 400)
     const t = b.totals ?? {}
     const played = int(t.played, 1e6)
     const wins = Math.min(int(t.wins, 1e6), played)
     const guessTotal = Math.min(int(t.guessTotal, 1e7), wins * 6)
     const best = Math.min(int(t.best, 1e6), wins)
     const cmds: Cmd[] = [
-      ['HSET', `p:${id}`, 'name', name, 'played', played, 'wins', wins, 'guessTotal', Math.max(guessTotal, wins), 'best', best],
+      ['HSET', `p:${id}`, 'name', name, 'emoji', emoji, 'played', played, 'wins', wins, 'guessTotal', Math.max(guessTotal, wins), 'best', best],
       ['EXPIRE', `p:${id}`, 60 * 60 * 24 * 365],
       ['ZADD', 'lb', allTimeScore(wins, Math.max(guessTotal, wins)), id],
     ]
