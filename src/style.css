@@ -89,7 +89,7 @@ h1 {
   font: inherit; font-size: 0.85rem; font-weight: 700;
   padding: 5px 14px; border-radius: 999px; cursor: pointer;
 }
-.mode.active { background: var(--accent); color: #06231f; }
+.mode.active { background: #0d9488; color: #fff; }
 .subtitle { text-align: center; color: var(--muted); font-size: 0.85rem; margin: 8px 0 0; }
 
 /* board */
