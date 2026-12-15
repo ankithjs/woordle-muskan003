@@ -1,7 +1,8 @@
 import './style.css'
 import { MAX_GUESSES, MAX_HINTS, WORD_LENGTH, dailyAnswer, isValidWord, randomAnswer, scoreGuess, todayPuzzleNumber, type Mark } from './game'
 import { recordResult, refreshDailyStreak, save, store, type Mode, type SavedGame } from './storage'
-import { hasTag, initScoreboard, openScoreboard, submitResult } from './scoreboard'
+import { initScoreboard, openScoreboard, submitResult } from './scoreboard'
+import { gamePoints } from './points'
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T
 
@@ -53,6 +54,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     </div>
     <p><strong>Unlimited</strong> gives you a fresh word every game; tap <strong>New word</strong> to move on. <strong>Daily</strong> is one shared puzzle per day with a streak.</p>
     <p>Stuck? <strong>Hint</strong> reveals one letter in its spot (up to two per word).</p>
+    <p><strong>Points</strong> go straight to the scoreboard: 100 for guess 1, then 80, 60, 40, 25, 10. Solve with no hints for +20; each hint costs 15.</p>
   </dialog>
 
   <dialog id="stats-modal">
@@ -292,7 +294,10 @@ async function submit() {
   if (won || lost) {
     game.done = true
     recordResult(mode, won, game.guesses.length, game.puzzle)
-    submitResult(mode === 'daily' ? { puzzle: game.puzzle!, won, guesses: game.guesses.length, hints: game.hints?.length ?? 0 } : undefined)
+    const hints = game.hints?.length ?? 0
+    game.points = gamePoints(won, game.guesses.length, hints)
+    game.gid ??= crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+    submitResult({ gid: game.gid, won, guesses: game.guesses.length, hints, puzzle: mode === 'daily' ? game.puzzle : undefined })
   }
   save()
   paintKeys()
@@ -300,7 +305,7 @@ async function submit() {
   busy = false
   if (won) {
     tiles.forEach((t, i) => setTimeout(() => t.classList.add('bounce'), i * 90))
-    toast(PRAISE[game.guesses.length - 1], 1800)
+    toast(`${PRAISE[game.guesses.length - 1]} +${game.points} points`, 1800)
     setTimeout(afterGame, 1700)
   } else if (lost) {
     toast(game.answer.toUpperCase(), 3000)
@@ -309,11 +314,7 @@ async function submit() {
 }
 
 function afterGame() {
-  if (!hasTag() && !store.askedTag) {
-    store.askedTag = true
-    save()
-    openScoreboard(puzzle, dailyResult())
-  } else openStats()
+  openStats()
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -379,6 +380,7 @@ function openStats() {
     const won = lastWin > 0
     result.innerHTML = `
       <p class="answer">${won ? 'Solved' : 'The word was'} <strong>${game.answer.toUpperCase()}</strong></p>
+      <p class="points-line">${won ? `+${game.points ?? 0} points${(game.hints?.length ?? 0) === 0 ? ' · no-hint bonus' : ''}` : '0 points this time'}</p>
       <div class="actions">
         <button class="primary" id="share-btn">Share result</button>
         ${mode === 'practice' ? '<button class="secondary" id="again-btn">Next word</button>' : '<button class="secondary" id="go-practice">Play unlimited</button>'}
@@ -452,14 +454,8 @@ for (const d of [statsModal, helpModal]) {
 }
 $('#stats-btn').onclick = openStats
 $('#help-btn').onclick = () => helpModal.showModal()
-$('#board-btn').onclick = () => openScoreboard(puzzle, dailyResult())
+$('#board-btn').onclick = () => openScoreboard(puzzle)
 
-function dailyResult() {
-  const g = store.games.daily
-  if (!g || !g.done || g.puzzle !== puzzle) return undefined
-  const won = scoreGuess(g.guesses.at(-1)!, g.answer).every((m) => m === 'hit')
-  return { puzzle, won, guesses: g.guesses.length, hints: g.hints?.length ?? 0 }
-}
 initScoreboard(toast)
 
 // ---------- theme ----------

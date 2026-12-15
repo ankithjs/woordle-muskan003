@@ -1,14 +1,9 @@
 import { save, store } from './storage'
 
-interface DailyResult {
-  puzzle: number
-  won: boolean
-  guesses: number
-  hints: number
-}
 interface Tag { name: string; emoji: string }
-interface AllRow extends Tag { you: boolean; played: number; wins: number; avg: number | null; best: number }
-interface DayRow extends Tag { you: boolean; won: boolean; guesses: number | null; hints: number }
+interface AllRow extends Tag { you: boolean; points: number; played: number; wins: number; avg: number | null }
+interface DayRow extends Tag { you: boolean; points: number; won: boolean; guesses: number; hints: number }
+export interface GameResult { gid: string; won: boolean; guesses: number; hints: number; puzzle?: number }
 interface Board { enabled: boolean; reason?: string; today?: DayRow[]; allTime?: AllRow[] }
 
 const API = '/api/scores'
@@ -17,7 +12,6 @@ const EMOJIS = ['🦊', '🐼', '🐯', '🐸', '🐙', '🦄', '🐝', '🦉', 
 let toast: (m: string, ms?: number) => void = () => {}
 let tab: 'today' | 'all' = 'today'
 let lastPuzzle = 0
-let lastDaily: DailyResult | undefined
 let editing = false
 let draftEmoji = ''
 
@@ -29,32 +23,26 @@ type Player = { id: string; name: string; emoji?: string; share?: boolean }
 function player(): Player {
   if (!store.player) {
     const id = crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
-    store.player = { id, name: '', share: true }
+    store.player = { id, name: '', emoji: EMOJIS[Math.floor(Math.random() * EMOJIS.length)], share: true }
     save()
   }
   return store.player as Player
 }
 export const hasTag = () => !!(store.player && (store.player.name || (store.player as Player).emoji))
 
-function totals() {
-  const s = [store.stats.daily, store.stats.practice]
-  return {
-    played: s[0].played + s[1].played,
-    wins: s[0].wins + s[1].wins,
-    guessTotal: s.reduce((t, x) => t + x.dist.reduce((a, n, i) => a + n * (i + 1), 0), 0),
-    best: Math.max(s[0].maxStreak, s[1].maxStreak),
+/** Make sure every player has a tag; new players get a random emoji they can change later. */
+function ensureTag(p: Player) {
+  if (!p.name && !p.emoji) {
+    p.emoji = EMOJIS[Math.floor(Math.random() * EMOJIS.length)]
+    save()
   }
 }
 
-async function send(daily?: DailyResult): Promise<boolean> {
-  const p = player()
-  if (!p.name && !p.emoji) return false
+const pending = (): GameResult[] => ((store as { pendingGames?: GameResult[] }).pendingGames ??= [])
+
+async function post(body: object): Promise<boolean> {
   try {
-    const r = await fetch(API, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'result', id: p.id, name: p.name, emoji: p.emoji ?? '', totals: totals(), daily }),
-    })
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     const j = await r.json().catch(() => ({}))
     return r.ok && j.enabled !== false
   } catch {
@@ -62,9 +50,24 @@ async function send(daily?: DailyResult): Promise<boolean> {
   }
 }
 
-/** Called when a game ends: everyone with a tag is on the scoreboard. */
-export function submitResult(daily?: DailyResult) {
-  void send(daily)
+/** Sends finished games straight to the scoreboard; games that fail to send are retried later. */
+async function flush() {
+  const p = player()
+  ensureTag(p)
+  const queue = pending()
+  while (queue.length) {
+    const ok = await post({ action: 'game', id: p.id, name: p.name, emoji: p.emoji ?? '', game: queue[0] })
+    if (!ok) return
+    queue.shift()
+    save()
+  }
+}
+
+export function submitResult(game: GameResult) {
+  pending().push(game)
+  if (pending().length > 50) pending().splice(0, pending().length - 50)
+  save()
+  void flush()
 }
 
 export function initScoreboard(t: typeof toast) {
@@ -83,6 +86,7 @@ export function initScoreboard(t: typeof toast) {
       <div class="sb-list" id="sb-list" aria-live="polite"></div>
     </div>`
   document.body.appendChild(d)
+  void flush()
   d.querySelector('.close')!.addEventListener('click', () => d.close())
   d.addEventListener('click', (e) => e.target === d && d.close())
   d.querySelectorAll<HTMLButtonElement>('.sb-tabs .mode').forEach((b) =>
@@ -110,7 +114,7 @@ function renderMe() {
   draftEmoji = p.emoji ?? ''
   box.innerHTML = `
     <form class="sb-form" id="sb-form">
-      <p class="sb-lead">${hasTag() ? 'Change how you appear.' : 'Everyone is on the scoreboard. Pick how you appear: an emoji, a name or letter, or both.'}</p>
+      <p class="sb-lead">Pick how you appear: an emoji, a name or letter, or both.</p>
       <div class="emoji-grid" role="radiogroup" aria-label="Emoji">
         <button type="button" class="emo none${draftEmoji ? '' : ' on'}" data-e="" aria-label="No emoji">∅</button>
         ${EMOJIS.map((e) => `<button type="button" class="emo${e === draftEmoji ? ' on' : ''}" data-e="${e}" aria-label="${e}">${e}</button>`).join('')}
@@ -146,15 +150,15 @@ function renderMe() {
     save()
     editing = false
     renderMe()
-    const ok = await send(lastDaily)
-    toast(ok ? 'Saved. You’re on the scoreboard' : 'Saved. The scoreboard is not available right now')
+    await post({ action: 'tag', id: p.id, name: p.name, emoji: p.emoji })
+    toast('Updated')
     load()
   }
 }
 
-export function openScoreboard(puzzle: number, daily?: DailyResult) {
+export function openScoreboard(puzzle: number) {
   lastPuzzle = puzzle
-  lastDaily = daily
+  void flush()
   editing = false
   const d = document.getElementById('board-modal') as HTMLDialogElement
   renderMe()
@@ -184,29 +188,30 @@ async function load() {
     }</p>`
     return
   }
+  const pts = (n: number) => `<b>${n}</b><small> pts</small>`
   if (tab === 'today') {
     const rows = data.today ?? []
     list.innerHTML = rows.length
-      ? `<div class="sb-head"><span>#</span><span>Player</span><span>Result</span></div>` +
+      ? `<div class="sb-head"><span>#</span><span>Player</span><span>Points</span></div>` +
         rows
           .map(
             (r, i) =>
-              `<div class="sb-row${r.you ? ' you' : ''}"><span class="rk">${r.won ? i + 1 : '–'}</span><span class="nm">${tagHtml(r)}</span><span class="val">${
-                r.won ? `${r.guesses}/6${r.hints ? ` <small>+${r.hints} hint${r.hints > 1 ? 's' : ''}</small>` : ''}` : '<small>X/6</small>'
-              }</span></div>`,
+              `<div class="sb-row${r.you ? ' you' : ''}"><span class="rk">${i + 1}</span><span class="nm">${tagHtml(r)}<small>${
+                r.won ? `${r.guesses}/6 · ${r.hints ? `${r.hints} hint${r.hints > 1 ? 's' : ''}` : 'no hints'}` : 'X/6'
+              }</small></span><span class="val">${pts(r.points)}</span></div>`,
           )
           .join('')
       : '<p class="sb-empty">No one has finished today’s daily yet. Be the first!</p>'
   } else {
     const rows = data.allTime ?? []
     list.innerHTML = rows.length
-      ? `<div class="sb-head four"><span>#</span><span>Player</span><span>Wins</span><span>Avg</span></div>` +
+      ? `<div class="sb-head"><span>#</span><span>Player</span><span>Points</span></div>` +
         rows
           .map(
             (r, i) =>
-              `<div class="sb-row four${r.you ? ' you' : ''}"><span class="rk">${i + 1}</span><span class="nm">${tagHtml(r)}<small>${Math.round((r.wins / Math.max(1, r.played)) * 100)}% · best run ${r.best}</small></span><span class="val">${r.wins}</span><span class="val">${r.avg ?? '–'}</span></div>`,
+              `<div class="sb-row${r.you ? ' you' : ''}"><span class="rk">${i + 1}</span><span class="nm">${tagHtml(r)}<small>${r.wins}/${r.played} won · avg ${r.avg ?? '–'} guesses</small></span><span class="val">${pts(r.points)}</span></div>`,
           )
           .join('')
-      : '<p class="sb-empty">No players yet. Finish a game to get on the board.</p>'
+      : '<p class="sb-empty">No scores yet. Finish a game to get on the board.</p>'
   }
 }

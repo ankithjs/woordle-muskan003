@@ -29,6 +29,6 @@ Static Vite app. On Vercel, import the repo and keep the defaults (framework: Vi
 1. In Vercel: **Project → Storage → Create Database → Upstash for Redis** (free plan), connect it to this project. That adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`).
 2. Redeploy.
 
-Everyone is on the scoreboard. Each player picks a tag (an emoji, a name or letter, or both) after their first game or from the trophy button, and can edit it any time. To turn the scoreboard off for everyone, set the env var `SCOREBOARD=off` and redeploy.
+Every finished game goes straight onto the scoreboard, no submit step. Players get a random emoji tag and can change it (emoji, name or letter, or both) from the trophy button. To turn the scoreboard off for everyone, set the env var `SCOREBOARD=off` and redeploy.
 
-Boards: **Today's daily** (first finished result per player, ranked by guesses then hints) and **All time** (wins, then average guesses). Results are sent from the browser, so it's a friendly scoreboard, not cheat-proof.
+Points per game: solved on guess 1-6 = 100, 80, 60, 40, 25, 10; +20 if no hints; each hint -15 (minimum 5); a loss is 0. Boards: **Today's daily** (points for each player's first finished daily) and **All time** (total points). Results are sent from the browser, so it's a friendly scoreboard, not cheat-proof.

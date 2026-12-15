@@ -302,3 +302,6 @@ dialog p { line-height: 1.5; margin: 6px 0; }
 .sb-name input:focus { outline: 2px solid var(--accent); outline-offset: 0; }
 .sb-name button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: 0 18px; height: 44px; cursor: pointer; }
 #sb-board[hidden] { display: none; }
+
+.points-line { color: var(--muted); font-weight: 700; margin-top: 0 !important; }
+.sb-row .val b { font-size: 1.05rem; }

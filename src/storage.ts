@@ -15,6 +15,8 @@ export interface SavedGame {
   puzzle?: number
   done: boolean
   hints?: number[] // revealed letter positions
+  gid?: string // unique id so the scoreboard counts it once
+  points?: number
 }
 
 const KEY = 'woordle:v1'
@@ -27,6 +29,7 @@ interface Store {
   theme?: 'dark' | 'light'
   player?: { id: string; name: string; emoji?: string; share?: boolean }
   askedTag?: boolean
+  pendingGames?: { gid: string; won: boolean; guesses: number; hints: number; puzzle?: number }[]
 }
 
 const emptyStats = (): Stats => ({ played: 0, wins: 0, streak: 0, maxStreak: 0, dist: [0, 0, 0, 0, 0, 0] })
