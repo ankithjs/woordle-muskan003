@@ -24,9 +24,8 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <p class="subtitle" id="subtitle"></p>
   <main>
     <div class="board" id="board" aria-live="polite"></div>
-    <div class="hintline" id="hintline" aria-live="polite"></div>
     <div class="tools">
-      <button class="tool" id="hint-btn"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M9 21h6v-1.5H9V21Zm3-19a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2Z"/></svg><span id="hint-label">Hint</span></button>
+      <button class="tool" id="hint-btn"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M9 21h6v-1.5H9V21Zm3-19a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2Z"/></svg><span>Hint</span><span class="pips" id="hint-pips" aria-hidden="true"></span><span class="sr" id="hint-label"></span></button>
       <button class="tool" id="next-btn"><span id="next-label">New word</span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M5 12h11.17l-4.88-4.88L12.7 5.7 20 13l-7.3 7.3-1.41-1.42L16.17 14H5v-2Z"/></svg></button>
     </div>
   </main>
@@ -46,7 +45,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <p>Grey letters are not in the word at all.</p>
     </div>
     <p><strong>Unlimited</strong> gives you a fresh word every game; tap <strong>New word</strong> to move on. <strong>Daily</strong> is one shared puzzle per day with a streak.</p>
-    <p>Stuck? <strong>Hint</strong> reveals one letter in its spot (up to two per word).</p>
+    <p>Stuck? <strong>Hint</strong> shows one letter faintly in its spot on your next row. You get two per word, shown as dots on the button.</p>
   </dialog>
 
   <dialog id="stats-modal">
@@ -153,10 +152,12 @@ function rowEl(i: number) {
 
 function paintRow(i: number, word: string, marks?: Mark[]) {
   const tiles = rowEl(i).children
+  const hints = !marks && !game.done ? (game.hints ?? []) : []
   for (let c = 0; c < WORD_LENGTH; c++) {
     const t = tiles[c] as HTMLElement
-    t.textContent = word[c] ?? ''
-    t.className = 'tile' + (word[c] ? ' filled' : '') + (marks ? ` ${marks[c]} revealed` : '')
+    const ghost = !word[c] && hints.includes(c)
+    t.textContent = word[c] ?? (ghost ? game.answer[c] : '')
+    t.className = 'tile' + (word[c] ? ' filled' : '') + (ghost ? ' ghost' : '') + (marks ? ` ${marks[c]} revealed` : '')
   }
 }
 
@@ -186,14 +187,12 @@ function renderTools() {
   const left = MAX_HINTS - hints.length
   const hintBtn = $<HTMLButtonElement>('#hint-btn')
   hintBtn.disabled = game.done || left <= 0 || knownPositions().size >= WORD_LENGTH
-  $('#hint-label').textContent = `Hint (${left} left)`
+  $('#hint-label').textContent = `${left} of ${MAX_HINTS} left`
+  $('#hint-pips').innerHTML = Array.from({ length: MAX_HINTS }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')
   hintBtn.hidden = game.done
-  $('#hintline').innerHTML = hints.length && !game.done
-    ? 'Hint: ' + Array.from({ length: WORD_LENGTH }, (_, i) => `<span class="hchip${hints.includes(i) ? ' on' : ''}">${hints.includes(i) ? game.answer[i] : ''}</span>`).join('')
-    : ''
   const nextBtn = $<HTMLButtonElement>('#next-btn')
   nextBtn.hidden = mode === 'daily' && !game.done
-  nextBtn.classList.toggle('primary-tool', game.done)
+  nextBtn.classList.toggle('go', game.done || mode === 'daily')
   $('#next-label').textContent = mode === 'daily' ? 'Play unlimited' : game.done ? 'Next word' : 'Skip word'
 }
 
@@ -209,6 +208,7 @@ $('#hint-btn').onclick = (e) => {
   game.hints.push(pos)
   save()
   renderTools()
+  paintRow(game.guesses.length, current)
   toast(`Letter ${pos + 1} is ${game.answer[pos].toUpperCase()}`, 2200)
 }
 
@@ -290,6 +290,7 @@ async function submit() {
   save()
   paintKeys()
   renderTools()
+  if (!game.done) paintRow(game.guesses.length, '')
   busy = false
   if (won) {
     tiles.forEach((t, i) => setTimeout(() => t.classList.add('bounce'), i * 90))
