@@ -1,0 +1,23 @@
+# Woordle
+
+A five-letter word puzzle: six guesses, colour feedback per letter, a shared daily word, unlimited practice, shareable results and local stats.
+
+- **Teal** = right letter, right spot. **Orange** = in the word, wrong spot. **Grey** = not in the word.
+- Daily puzzle #1 is 15 Dec 2026; the word rolls over at local midnight.
+- Stats, streaks and in-progress games are kept in `localStorage`.
+
+## Develop
+
+```bash
+npm install
+npm run dev     # local dev server
+npm run build   # production build to dist/
+```
+
+## Word lists
+
+`src/words.ts` holds the curated answer list (shuffled into the daily order) and the accepted-guess dictionary (5-letter entries from the MIT-licensed `an-array-of-english-words`). Regenerate with your own seed/list via `scripts/answers.txt`.
+
+## Deploy
+
+Static Vite app. On Vercel, import the repo and keep the defaults (framework: Vite, output: `dist`).
