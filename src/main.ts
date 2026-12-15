@@ -1,5 +1,5 @@
 import './style.css'
-import { MAX_GUESSES, WORD_LENGTH, dailyAnswer, isValidWord, randomAnswer, scoreGuess, todayPuzzleNumber, type Mark } from './game'
+import { MAX_GUESSES, MAX_HINTS, WORD_LENGTH, dailyAnswer, isValidWord, randomAnswer, scoreGuess, todayPuzzleNumber, type Mark } from './game'
 import { recordResult, refreshDailyStreak, save, store, type Mode, type SavedGame } from './storage'
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T
@@ -10,8 +10,8 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     <div class="brand">
       <h1>Woordle</h1>
       <nav class="modes" role="tablist">
+        <button role="tab" data-mode="practice" class="mode">Unlimited</button>
         <button role="tab" data-mode="daily" class="mode">Daily</button>
-        <button role="tab" data-mode="practice" class="mode">Practice</button>
       </nav>
     </div>
     <div class="top-right">
@@ -24,6 +24,11 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <p class="subtitle" id="subtitle"></p>
   <main>
     <div class="board" id="board" aria-live="polite"></div>
+    <div class="hintline" id="hintline" aria-live="polite"></div>
+    <div class="tools">
+      <button class="tool" id="hint-btn"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M9 21h6v-1.5H9V21Zm3-19a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2Z"/></svg><span id="hint-label">Hint</span></button>
+      <button class="tool" id="next-btn"><span id="next-label">New word</span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M5 12h11.17l-4.88-4.88L12.7 5.7 20 13l-7.3 7.3-1.41-1.42L16.17 14H5v-2Z"/></svg></button>
+    </div>
   </main>
   <div class="keyboard" id="keyboard" aria-label="Keyboard"></div>
   <div class="toasts" id="toasts" aria-live="assertive"></div>
@@ -40,7 +45,8 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <div class="row mini">${miniRow('MOUND', ['miss', 'miss', 'miss', 'miss', 'miss'])}</div>
       <p>Grey letters are not in the word at all.</p>
     </div>
-    <p><strong>Daily</strong> has one shared puzzle per day and keeps your streak. <strong>Practice</strong> gives you a fresh word whenever you like.</p>
+    <p><strong>Unlimited</strong> gives you a fresh word every game; tap <strong>New word</strong> to move on. <strong>Daily</strong> is one shared puzzle per day with a streak.</p>
+    <p>Stuck? <strong>Hint</strong> reveals one letter in its spot (up to two per word).</p>
   </dialog>
 
   <dialog id="stats-modal">
@@ -61,7 +67,7 @@ function miniRow(word: string, marks: Mark[]): string {
 }
 
 // ---------- state ----------
-let mode: Mode = 'daily'
+let mode: Mode = 'practice'
 let game: SavedGame
 let current = ''
 let busy = false
@@ -78,7 +84,13 @@ function loadGame(m: Mode): SavedGame {
     return g
   }
   if (saved && !saved.done) return saved
-  const g = { answer: randomAnswer(saved?.answer), guesses: [], done: false }
+  return newPracticeGame()
+}
+
+function newPracticeGame(): SavedGame {
+  const recent = store.recent ?? []
+  const g: SavedGame = { answer: randomAnswer(recent), guesses: [], done: false, hints: [] }
+  store.recent = [g.answer, ...recent].slice(0, 300)
   store.games.practice = g
   save()
   return g
@@ -153,12 +165,61 @@ function renderAll() {
   game.guesses.forEach((g, i) => paintRow(i, g, scoreGuess(g, game.answer)))
   if (!game.done) paintRow(game.guesses.length, current)
   paintKeys()
+  renderTools()
   document.querySelectorAll<HTMLButtonElement>('.mode').forEach((b) => {
     const on = b.dataset.mode === mode
     b.classList.toggle('active', on)
     b.setAttribute('aria-selected', String(on))
   })
-  $('#subtitle').textContent = mode === 'daily' ? `Puzzle #${puzzle} · ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Practice · unlimited words, separate stats'
+  $('#subtitle').textContent = mode === 'daily' ? `Puzzle #${puzzle} · ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Unlimited · a fresh word every game'
+}
+
+// ---------- hints + next word ----------
+function knownPositions(): Set<number> {
+  const known = new Set<number>(game.hints ?? [])
+  for (const g of game.guesses) scoreGuess(g, game.answer).forEach((m, i) => m === 'hit' && known.add(i))
+  return known
+}
+
+function renderTools() {
+  const hints = game.hints ?? []
+  const left = MAX_HINTS - hints.length
+  const hintBtn = $<HTMLButtonElement>('#hint-btn')
+  hintBtn.disabled = game.done || left <= 0 || knownPositions().size >= WORD_LENGTH
+  $('#hint-label').textContent = `Hint (${left} left)`
+  hintBtn.hidden = game.done
+  $('#hintline').innerHTML = hints.length && !game.done
+    ? 'Hint: ' + Array.from({ length: WORD_LENGTH }, (_, i) => `<span class="hchip${hints.includes(i) ? ' on' : ''}">${hints.includes(i) ? game.answer[i] : ''}</span>`).join('')
+    : ''
+  const nextBtn = $<HTMLButtonElement>('#next-btn')
+  nextBtn.hidden = mode === 'daily' && !game.done
+  nextBtn.classList.toggle('primary-tool', game.done)
+  $('#next-label').textContent = mode === 'daily' ? 'Play unlimited' : game.done ? 'Next word' : 'Skip word'
+}
+
+$('#hint-btn').onclick = (e) => {
+  ;(e.currentTarget as HTMLElement).blur()
+  if (busy || game.done) return
+  game.hints ??= []
+  if (game.hints.length >= MAX_HINTS) return toast('No hints left')
+  const known = knownPositions()
+  const open = [...Array(WORD_LENGTH).keys()].filter((i) => !known.has(i))
+  if (!open.length) return toast('You already have every letter')
+  const pos = open[Math.floor(Math.random() * open.length)]
+  game.hints.push(pos)
+  save()
+  renderTools()
+  toast(`Letter ${pos + 1} is ${game.answer[pos].toUpperCase()}`, 2200)
+}
+
+$('#next-btn').onclick = (e) => {
+  ;(e.currentTarget as HTMLElement).blur()
+  if (busy) return
+  if (mode === 'daily') return switchMode('practice')
+  if (!game.done && game.guesses.length) toast(`Skipped: it was ${game.answer.toUpperCase()}`, 2200)
+  current = ''
+  game = newPracticeGame()
+  renderAll()
 }
 
 // ---------- toasts ----------
@@ -228,6 +289,7 @@ async function submit() {
   }
   save()
   paintKeys()
+  renderTools()
   busy = false
   if (won) {
     tiles.forEach((t, i) => setTimeout(() => t.classList.add('bounce'), i * 90))
@@ -278,7 +340,7 @@ const helpModal = $<HTMLDialogElement>('#help-modal')
 
 function openStats() {
   const s = store.stats[mode]
-  $('#stats-title').textContent = mode === 'daily' ? 'Daily statistics' : 'Practice statistics'
+  $('#stats-title').textContent = mode === 'daily' ? 'Daily statistics' : 'Unlimited statistics'
   const pct = s.played ? Math.round((s.wins / s.played) * 100) : 0
   $('#stat-grid').innerHTML = [
     [s.played, 'Played'],
@@ -304,7 +366,7 @@ function openStats() {
       <p class="answer">${won ? 'Solved' : 'The word was'} <strong>${game.answer.toUpperCase()}</strong></p>
       <div class="actions">
         <button class="primary" id="share-btn">Share result</button>
-        ${mode === 'practice' ? '<button class="secondary" id="again-btn">New word</button>' : '<button class="secondary" id="go-practice">Play practice</button>'}
+        ${mode === 'practice' ? '<button class="secondary" id="again-btn">Next word</button>' : '<button class="secondary" id="go-practice">Play unlimited</button>'}
       </div>
       ${mode === 'daily' ? `<p class="next">Next puzzle in <span id="countdown"></span></p>` : ''}`
     $('#share-btn').onclick = share
@@ -312,7 +374,9 @@ function openStats() {
     if (again)
       again.onclick = () => {
         statsModal.close()
-        switchMode('practice')
+        current = ''
+        game = newPracticeGame()
+        renderAll()
       }
     const gp = document.getElementById('go-practice')
     if (gp)
@@ -344,7 +408,8 @@ function tickCountdown() {
 const EMOJI: Record<Mark, string> = { hit: '🟢', near: '🟠', miss: '⚪' }
 async function share() {
   const won = scoreGuess(game.guesses.at(-1)!, game.answer).every((m) => m === 'hit')
-  const head = mode === 'daily' ? `Woordle #${puzzle}` : 'Woordle practice'
+  const hintsUsed = game.hints?.length ?? 0
+  const head = (mode === 'daily' ? `Woordle #${puzzle}` : 'Woordle unlimited') + (hintsUsed ? ` (${hintsUsed} hint${hintsUsed > 1 ? 's' : ''})` : '')
   const grid = game.guesses.map((g) => scoreGuess(g, game.answer).map((m) => EMOJI[m]).join('')).join('\n')
   const text = `${head} ${won ? game.guesses.length : 'X'}/${MAX_GUESSES}\n\n${grid}\n${location.origin}${location.pathname}`
   try {
@@ -386,7 +451,7 @@ applyTheme()
 
 // ---------- boot ----------
 buildKeyboard()
-switchMode('daily')
+switchMode('practice')
 if (!store.seenHelp) {
   store.seenHelp = true
   save()

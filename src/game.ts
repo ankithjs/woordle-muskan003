@@ -4,6 +4,7 @@ export type Mark = 'hit' | 'near' | 'miss'
 
 export const WORD_LENGTH = 5
 export const MAX_GUESSES = 6
+export const MAX_HINTS = 2
 
 const validSet = new Set(VALID_GUESSES.split(' '))
 for (const a of ANSWERS) validSet.add(a)
@@ -46,9 +47,12 @@ export function dailyAnswer(puzzle: number): string {
   return ANSWERS[(((puzzle - 1) % n) + n) % n]
 }
 
-export function randomAnswer(exclude?: string): string {
-  let w: string
-  do w = ANSWERS[Math.floor(Math.random() * ANSWERS.length)]
-  while (w === exclude && ANSWERS.length > 1)
-  return w
+/** Random answer that avoids anything in `recent` (falls back to any word if all are recent). */
+export function randomAnswer(recent: string[] = []): string {
+  const avoid = new Set(recent)
+  const pool = ANSWERS.filter((w) => !avoid.has(w))
+  const list = pool.length ? pool : ANSWERS
+  const buf = new Uint32Array(1)
+  crypto.getRandomValues(buf)
+  return list[buf[0] % list.length]
 }

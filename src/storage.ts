@@ -14,6 +14,7 @@ export interface SavedGame {
   guesses: string[]
   puzzle?: number
   done: boolean
+  hints?: number[] // revealed letter positions
 }
 
 const KEY = 'woordle:v1'
@@ -22,6 +23,7 @@ interface Store {
   stats: Record<Mode, Stats>
   games: Partial<Record<Mode, SavedGame>>
   seenHelp?: boolean
+  recent?: string[] // recently played unlimited answers, to avoid repeats
   theme?: 'dark' | 'light'
 }
 
