@@ -25,6 +25,7 @@ interface Store {
   seenHelp?: boolean
   recent?: string[] // recently played unlimited answers, to avoid repeats
   theme?: 'dark' | 'light'
+  player?: { id: string; name: string; share: boolean }
 }
 
 const emptyStats = (): Stats => ({ played: 0, wins: 0, streak: 0, maxStreak: 0, dist: [0, 0, 0, 0, 0, 0] })

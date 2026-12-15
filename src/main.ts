@@ -1,12 +1,18 @@
 import './style.css'
 import { MAX_GUESSES, MAX_HINTS, WORD_LENGTH, dailyAnswer, isValidWord, randomAnswer, scoreGuess, todayPuzzleNumber, type Mark } from './game'
 import { recordResult, refreshDailyStreak, save, store, type Mode, type SavedGame } from './storage'
+import { initScoreboard, openScoreboard, submitResult } from './scoreboard'
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <header class="top">
-    <button class="icon-btn" id="help-btn" aria-label="How to play">?</button>
+    <div class="top-left">
+      <button class="icon-btn" id="help-btn" aria-label="How to play">?</button>
+      <button class="icon-btn" id="board-btn" aria-label="Scoreboard">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.35A5 5 0 0 1 13 14.9V17h3v2H8v-2h3v-2.1A5 5 0 0 1 8.35 12H8a4 4 0 0 1-4-4V5h3V3Zm10 4v3a2 2 0 0 0 1-1.73V7h-1ZM6 7v1.27A2 2 0 0 0 7 10V7H6Zm2 15h8v-2H8v2Z"/></svg>
+      </button>
+    </div>
     <div class="brand">
       <h1>Woordle</h1>
       <nav class="modes" role="tablist">
@@ -286,6 +292,7 @@ async function submit() {
   if (won || lost) {
     game.done = true
     recordResult(mode, won, game.guesses.length, game.puzzle)
+    submitResult(mode === 'daily' ? { puzzle: game.puzzle!, won, guesses: game.guesses.length, hints: game.hints?.length ?? 0 } : undefined)
   }
   save()
   paintKeys()
@@ -437,6 +444,15 @@ for (const d of [statsModal, helpModal]) {
 }
 $('#stats-btn').onclick = openStats
 $('#help-btn').onclick = () => helpModal.showModal()
+$('#board-btn').onclick = () => openScoreboard(puzzle, dailyResult())
+
+function dailyResult() {
+  const g = store.games.daily
+  if (!g || !g.done || g.puzzle !== puzzle) return undefined
+  const won = scoreGuess(g.guesses.at(-1)!, g.answer).every((m) => m === 'hit')
+  return { puzzle, won, guesses: g.guesses.length, hints: g.hints?.length ?? 0 }
+}
+initScoreboard(toast)
 
 // ---------- theme ----------
 function applyTheme() {
