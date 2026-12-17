@@ -27,7 +27,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     <div class="board" id="board" aria-live="polite"></div>
     <div class="hintline" id="hintline" aria-live="polite"></div>
     <div class="tools">
-      <button class="tool" id="hint-btn"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M9 21h6v-1.5H9V21Zm3-19a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2Z"/></svg><span id="hint-label">Hint</span></button>
+      <button class="tool" id="hint-btn"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M9 21h6v-1.5H9V21Zm3-19a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2Z"/></svg><span>Hint</span><span class="hint-badge" id="hint-count" aria-hidden="true">2</span></button>
       <button class="tool" id="next-btn"><span id="next-label">New word</span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M5 12h11.17l-4.88-4.88L12.7 5.7 20 13l-7.3 7.3-1.41-1.42L16.17 14H5v-2Z"/></svg></button>
     </div>
   </main>
@@ -182,7 +182,8 @@ function renderTools() {
   const left = MAX_HINTS - hints.length
   const hintBtn = $<HTMLButtonElement>('#hint-btn')
   hintBtn.disabled = game.done || left <= 0 || knownPositions().size >= WORD_LENGTH
-  $('#hint-label').textContent = `Hint (${left} left)`
+  $('#hint-count').textContent = String(left)
+  hintBtn.setAttribute('aria-label', `Hint, ${left} left`)
   hintBtn.hidden = game.done
   $('#hintline').innerHTML = hints.length && !game.done
     ? 'Hint: ' + Array.from({ length: WORD_LENGTH }, (_, i) => `<span class="hchip${hints.includes(i) ? ' on' : ''}">${hints.includes(i) ? game.answer[i] : ''}</span>`).join('')
@@ -190,7 +191,7 @@ function renderTools() {
   const nextBtn = $<HTMLButtonElement>('#next-btn')
   nextBtn.hidden = mode === 'daily' && !game.done
   nextBtn.classList.toggle('primary-tool', game.done)
-  $('#next-label').textContent = mode === 'daily' ? 'Play unlimited' : game.done ? 'Next word' : 'Skip word'
+  $('#next-label').textContent = mode === 'daily' ? 'Play unlimited' : game.done ? 'Next word' : 'Skip'
 }
 
 $('#hint-btn').onclick = (e) => {

@@ -371,3 +371,8 @@ dialog { border: 0; box-shadow: var(--up); }
 :root { --keyface: #2b2d31; }
 [data-theme='light'] { --keyface: #ffffff; }
 .key:not(.hit):not(.near):not(.miss):not([data-key='Enter']) { background: var(--keyface); }
+
+/* White header + tool buttons, matching the letter keys */
+.icon-btn, .tool:not(.primary-tool) { background: var(--keyface); }
+.icon-btn:hover, .tool:not(.primary-tool):not(:disabled):hover { background: var(--keyface); filter: brightness(0.98); }
+.hint-badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--near); color: #fff; font-size: 0.75rem; font-weight: 700; line-height: 1; }
