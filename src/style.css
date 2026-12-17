@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@700&family=Space+Grotesk:wght@500;700&display=swap');
 
 :root {
   --bg: #101826;
@@ -387,3 +387,6 @@ dialog { border: 0; box-shadow: var(--up); }
 
 /* Typed (unsubmitted) letters get the white key face so they stand out */
 .tile.filled:not(.revealed) { background: var(--keyface); }
+
+/* Soft rounded letters on tiles and keys */
+.tile, .key, .hchip { font-family: 'Quicksand', system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 700; }
