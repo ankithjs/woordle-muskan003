@@ -31,4 +31,4 @@ Static Vite app. On Vercel, import the repo and keep the defaults (framework: Vi
 
 Every finished game goes straight onto the scoreboard, no submit step. Players get a random emoji tag and can change it (emoji, name or letter, or both) from the trophy button. To turn the scoreboard off for everyone, set the env var `SCOREBOARD=off` and redeploy.
 
-Points per game: solved on guess 1-6 = 100, 80, 60, 40, 25, 10; +20 if no hints; each hint -15 (minimum 5); a loss is 0. Boards: **Today's daily** (points for each player's first finished daily) and **All time** (total points). Results are sent from the browser, so it's a friendly scoreboard, not cheat-proof.
+Points per game: solved on guess 1-6 = 100, 80, 60, 40, 25, 10; +20 if no hints; each hint -15 (minimum 5); a loss is 0. Boards: **Today** (points from all games finished today) and **All time** (total points). Results are sent from the browser, so it's a friendly scoreboard, not cheat-proof.

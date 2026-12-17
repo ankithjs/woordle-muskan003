@@ -9,17 +9,12 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySe
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <header class="top">
     <div class="top-left">
-      <button class="icon-btn" id="help-btn" aria-label="How to play">?</button>
       <button class="icon-btn" id="board-btn" aria-label="Scoreboard">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.35A5 5 0 0 1 13 14.9V17h3v2H8v-2h3v-2.1A5 5 0 0 1 8.35 12H8a4 4 0 0 1-4-4V5h3V3Zm10 4v3a2 2 0 0 0 1-1.73V7h-1ZM6 7v1.27A2 2 0 0 0 7 10V7H6Zm2 15h8v-2H8v2Z"/></svg>
       </button>
     </div>
     <div class="brand">
       <h1>Woordle</h1>
-      <nav class="modes" role="tablist">
-        <button role="tab" data-mode="practice" class="mode">Unlimited</button>
-        <button role="tab" data-mode="daily" class="mode">Daily</button>
-      </nav>
     </div>
     <div class="top-right">
       <button class="icon-btn" id="theme-btn" aria-label="Toggle light or dark theme"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 2v14a7 7 0 0 1 0-14Z"/></svg></button>
@@ -28,7 +23,6 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       </button>
     </div>
   </header>
-  <p class="subtitle" id="subtitle"></p>
   <main>
     <div class="board" id="board" aria-live="polite"></div>
     <div class="hintline" id="hintline" aria-live="polite"></div>
@@ -52,7 +46,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <div class="row mini">${miniRow('MOUND', ['miss', 'miss', 'miss', 'miss', 'miss'])}</div>
       <p>Grey letters are not in the word at all.</p>
     </div>
-    <p><strong>Unlimited</strong> gives you a fresh word every game; tap <strong>New word</strong> to move on. <strong>Daily</strong> is one shared puzzle per day with a streak.</p>
+    <p>Every game is a fresh word. Tap <strong>Next word</strong> to move on.</p>
     <p>Stuck? <strong>Hint</strong> reveals one letter in its spot (up to two per word).</p>
     <p><strong>Points</strong> go straight to the scoreboard: 100 for guess 1, then 80, 60, 40, 25, 10. Solve with no hints for +20; each hint costs 15.</p>
   </dialog>
@@ -174,12 +168,6 @@ function renderAll() {
   if (!game.done) paintRow(game.guesses.length, current)
   paintKeys()
   renderTools()
-  document.querySelectorAll<HTMLButtonElement>('.mode').forEach((b) => {
-    const on = b.dataset.mode === mode
-    b.classList.toggle('active', on)
-    b.setAttribute('aria-selected', String(on))
-  })
-  $('#subtitle').textContent = mode === 'daily' ? `Puzzle #${puzzle} · ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Unlimited · a fresh word every game'
 }
 
 // ---------- hints + next word ----------
@@ -297,7 +285,7 @@ async function submit() {
     const hints = game.hints?.length ?? 0
     game.points = gamePoints(won, game.guesses.length, hints)
     game.gid ??= crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-    submitResult({ gid: game.gid, won, guesses: game.guesses.length, hints, puzzle: mode === 'daily' ? game.puzzle : undefined })
+    submitResult({ gid: game.gid, won, guesses: game.guesses.length, hints, puzzle })
   }
   save()
   paintKeys()
@@ -336,12 +324,6 @@ keyboard.addEventListener('click', (e) => {
 })
 
 // ---------- modes ----------
-document.querySelectorAll<HTMLButtonElement>('.mode').forEach((b) =>
-  b.addEventListener('click', () => {
-    switchMode(b.dataset.mode as Mode)
-    b.blur()
-  }),
-)
 
 function switchMode(m: Mode) {
   mode = m
@@ -453,7 +435,6 @@ for (const d of [statsModal, helpModal]) {
   })
 }
 $('#stats-btn').onclick = openStats
-$('#help-btn').onclick = () => helpModal.showModal()
 $('#board-btn').onclick = () => openScoreboard(puzzle)
 
 initScoreboard(toast)

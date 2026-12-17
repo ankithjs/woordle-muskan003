@@ -2,7 +2,7 @@ import { save, store } from './storage'
 
 interface Tag { name: string; emoji: string }
 interface AllRow extends Tag { you: boolean; points: number; played: number; wins: number; avg: number | null }
-interface DayRow extends Tag { you: boolean; points: number; won: boolean; guesses: number; hints: number }
+interface DayRow extends Tag { you: boolean; points: number; played: number; wins: number }
 export interface GameResult { gid: string; won: boolean; guesses: number; hints: number; puzzle?: number }
 interface Board { enabled: boolean; reason?: string; today?: DayRow[]; allTime?: AllRow[] }
 
@@ -80,7 +80,7 @@ export function initScoreboard(t: typeof toast) {
     <div class="sb-me" id="sb-me"></div>
     <div id="sb-board">
       <nav class="modes sb-tabs" role="tablist">
-        <button role="tab" data-tab="today" class="mode">Today's daily</button>
+        <button role="tab" data-tab="today" class="mode">Today</button>
         <button role="tab" data-tab="all" class="mode">All time</button>
       </nav>
       <div class="sb-list" id="sb-list" aria-live="polite"></div>
@@ -197,11 +197,11 @@ async function load() {
           .map(
             (r, i) =>
               `<div class="sb-row${r.you ? ' you' : ''}"><span class="rk">${i + 1}</span><span class="nm">${tagHtml(r)}<small>${
-                r.won ? `${r.guesses}/6 · ${r.hints ? `${r.hints} hint${r.hints > 1 ? 's' : ''}` : 'no hints'}` : 'X/6'
+                `${r.wins}/${r.played} won today`
               }</small></span><span class="val">${pts(r.points)}</span></div>`,
           )
           .join('')
-      : '<p class="sb-empty">No one has finished today’s daily yet. Be the first!</p>'
+      : '<p class="sb-empty">No games finished today yet. Be the first!</p>'
   } else {
     const rows = data.allTime ?? []
     list.innerHTML = rows.length

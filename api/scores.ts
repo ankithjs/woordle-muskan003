@@ -87,12 +87,12 @@ export async function GET(req: Request): Promise<Response> {
   try {
     const [all, day] = await redis([
       ['ZRANGE', 'pts', 0, TOP - 1, 'REV', 'WITHSCORES'],
-      ['ZRANGE', `dpts:${puzzle}`, 0, TOP - 1, 'REV', 'WITHSCORES'],
+      ['ZRANGE', `tpts:${puzzle}`, 0, TOP - 1, 'REV', 'WITHSCORES'],
     ])
     const allP = pairs(all)
     const dayP = pairs(day)
     const ids = [...new Set([...allP, ...dayP].map(([id]) => id))]
-    const rows = ids.length ? await redis(ids.flatMap((id) => [['HGETALL', `p:${id}`], ['HGETALL', `d:${puzzle}:${id}`]] as Cmd[])) : []
+    const rows = ids.length ? await redis(ids.flatMap((id) => [['HGETALL', `p:${id}`], ['HGETALL', `t:${puzzle}:${id}`]] as Cmd[])) : []
     const people = new Map(ids.map((id, i) => [id, obj(rows[i * 2])]))
     const days = new Map(ids.map((id, i) => [id, obj(rows[i * 2 + 1])]))
     const tag = (id: string) => {
@@ -112,7 +112,7 @@ export async function GET(req: Request): Promise<Response> {
     })
     const today = dayP.map(([id, points]) => {
       const d = days.get(id) ?? {}
-      return { ...tag(id), points, won: d.won === '1', guesses: int(d.guesses, 6), hints: int(d.hints, 2) }
+      return { ...tag(id), points, played: int(d.played, 1e6), wins: int(d.wins, 1e6) }
     })
     return json({ enabled: true, puzzle, today, allTime })
   } catch {
@@ -164,15 +164,12 @@ export async function POST(req: Request): Promise<Response> {
         cmds.push(['HINCRBY', `p:${id}`, 'played', 1], ['HINCRBY', `p:${id}`, 'points', points])
         if (won) cmds.push(['HINCRBY', `p:${id}`, 'wins', 1], ['HINCRBY', `p:${id}`, 'guessTotal', guesses])
         cmds.push(['ZINCRBY', 'pts', points, id])
-        const puzzle = int(g.puzzle, 100000)
-        if (puzzle) {
-          // The first finished daily of the day is the one that counts.
-          const dk = `d:${puzzle}:${id}`
-          const [isNew] = await redis([['HSETNX', dk, 'won', won ? '1' : '0']])
-          if (isNew === 1) {
-            cmds.push(['HSET', dk, 'guesses', guesses, 'hints', hints], ['EXPIRE', dk, WEEK])
-            cmds.push(['ZADD', `dpts:${puzzle}`, points, id], ['EXPIRE', `dpts:${puzzle}`, WEEK])
-          }
+        const day = int(g.puzzle, 100000)
+        if (day) {
+          // Today's board: every game played today adds to the day's total.
+          const dk = `t:${day}:${id}`
+          cmds.push(['HINCRBY', dk, 'played', 1], ['HINCRBY', dk, 'wins', won ? 1 : 0], ['EXPIRE', dk, WEEK])
+          cmds.push(['ZINCRBY', `tpts:${day}`, points, id], ['EXPIRE', `tpts:${day}`, WEEK])
         }
       }
     } else {
