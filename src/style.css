@@ -311,7 +311,7 @@ dialog p { line-height: 1.5; margin: 6px 0; }
   --bg: #1e1f22; --surface: #1e1f22; --surface-2: #1e1f22; --key: #1e1f22;
   --text: #ececee; --muted: #9b9ca3; --border: transparent; --miss: #3b3d42;
   --hit: #0e9f7e; --near: #e8890c; --accent: #0e9f7e;
-  --hi: rgb(255 255 255 / 0.045); --lo: rgb(0 0 0 / 0.5); --used: #2a2b2f;
+  --hi: rgb(255 255 255 / 0.045); --lo: rgb(0 0 0 / 0.5); --used: #18191c;
 }
 [data-theme='light'] {
   --bg: #f9f7f3; --surface: #f9f7f3; --surface-2: #f9f7f3; --key: #f9f7f3;
@@ -366,3 +366,8 @@ dialog { border: 0; box-shadow: var(--up); }
 }
 @media (max-height: 740px) { .enter-row .key { height: 42px; } }
 @media (max-height: 600px) { .enter-row .key { height: 36px; } }
+
+/* Letter keys stand out from the page */
+:root { --keyface: #2b2d31; }
+[data-theme='light'] { --keyface: #ffffff; }
+.key:not(.hit):not(.near):not(.miss):not([data-key='Enter']) { background: var(--keyface); }
