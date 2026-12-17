@@ -115,7 +115,7 @@ main { flex: 1; display: flex; flex-direction: column; align-items: center; just
   grid-template-rows: repeat(6, 1fr);
   gap: 7px;
   /* fit the six rows into whatever height is left after header + keyboard */
-  width: max(160px, min(350px, 90vw, calc((100dvh - 432px) * 0.82)));
+  width: max(160px, min(350px, 90vw, calc((100dvh - 470px) * 0.82)));
 }
 .row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
 .tile {
@@ -357,3 +357,12 @@ dialog { border: 0; box-shadow: var(--up); }
 .emo { box-shadow: var(--up-sm); }
 .emo.on { box-shadow: var(--in); border-color: var(--hit); }
 .toast { box-shadow: var(--up); }
+
+/* Full-width Enter row */
+.enter-row .key { max-width: none; flex: 1; height: 48px; }
+.key[data-key='Enter'] {
+  background: color-mix(in srgb, var(--hit) 16%, var(--bg));
+  color: var(--hit); font-size: 0.85rem; letter-spacing: 0.04em;
+}
+@media (max-height: 740px) { .enter-row .key { height: 42px; } }
+@media (max-height: 600px) { .enter-row .key { height: 36px; } }

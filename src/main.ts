@@ -116,11 +116,11 @@ function buildBoard() {
   }
 }
 
-const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', '+zxcvbnm-']
+const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm-', '+']
 function buildKeyboard() {
   keyboard.innerHTML = KEY_ROWS.map(
     (r) =>
-      `<div class="krow">${r
+      `<div class="krow${r === '+' ? ' enter-row' : ''}">${r
         .split('')
         .map((k) =>
           k === '+'
