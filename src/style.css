@@ -305,3 +305,55 @@ dialog p { line-height: 1.5; margin: 6px 0; }
 
 .points-line { color: var(--muted); font-weight: 700; margin-top: 0 !important; }
 .sb-row .val b { font-size: 1.05rem; }
+
+/* ===== Neumorphism theme (Jade + Amber) ===== */
+:root {
+  --bg: #1e1f22; --surface: #1e1f22; --surface-2: #1e1f22; --key: #1e1f22;
+  --text: #ececee; --muted: #9b9ca3; --border: transparent; --miss: #3b3d42;
+  --hit: #0e9f7e; --near: #e8890c; --accent: #0e9f7e;
+  --hi: rgb(255 255 255 / 0.045); --lo: rgb(0 0 0 / 0.5); --used: #2a2b2f;
+}
+[data-theme='light'] {
+  --bg: #f9f7f3; --surface: #f9f7f3; --surface-2: #f9f7f3; --key: #f9f7f3;
+  --text: #2f2c28; --muted: #8a857c; --border: transparent; --miss: #b9b4ab;
+  --hit: #0e9f7e; --near: #e8890c; --accent: #0e9f7e;
+  --hi: #ffffff; --lo: #dedad2; --used: #e7e4de;
+}
+:root {
+  --up: -3px -3px 8px var(--hi), 3px 3px 8px var(--lo);
+  --up-sm: -2px -2px 5px var(--hi), 2px 2px 5px var(--lo);
+  --in: inset 2px 2px 5px var(--lo), inset -2px -2px 5px var(--hi);
+}
+h1 { background: linear-gradient(90deg, var(--hit), var(--near)); -webkit-background-clip: text; background-clip: text; }
+
+.icon-btn { border: 0; box-shadow: var(--up-sm); }
+.icon-btn:active { box-shadow: var(--in); }
+.modes { border: 0; box-shadow: var(--in); padding: 4px; }
+.mode.active { background: var(--hit); color: #fff; box-shadow: var(--up-sm); }
+
+.tile { border: 0; box-shadow: var(--in); }
+.tile.filled { box-shadow: var(--up-sm); }
+.tile.revealed, .tile.hit.revealed, .tile.near.revealed, .tile.miss.revealed { box-shadow: var(--up); color: #fff; }
+
+.key { box-shadow: var(--up-sm); }
+.key:active { transform: none; box-shadow: var(--in); }
+.key.hit, .key.near { color: #fff; }
+.key.miss { opacity: 1; background: var(--used); color: color-mix(in srgb, var(--muted) 70%, transparent); box-shadow: inset 1px 1px 3px var(--lo), inset -1px -1px 3px var(--hi); }
+
+.tool { border: 0; box-shadow: var(--up-sm); min-height: 40px; }
+.tool:active:not(:disabled) { box-shadow: var(--in); }
+.tool.primary-tool { background: var(--hit); color: #fff; box-shadow: var(--up-sm); }
+.hchip { border: 0; box-shadow: var(--in); }
+.hchip.on { background: var(--hit); color: #fff; box-shadow: var(--up-sm); }
+
+dialog { border: 0; box-shadow: var(--up); }
+.stat-grid div, .sb-row { box-shadow: var(--in); }
+.sb-row.you { outline: 0; box-shadow: var(--in), 0 0 0 2px var(--hit); }
+.primary { background: var(--hit); color: #fff; }
+.bar.now { background: var(--hit); }
+.actions button, .sb-name button, .secondary.sm { box-shadow: var(--up-sm); }
+.actions button:active { box-shadow: var(--in); }
+.sb-name input { border: 0; background: var(--bg); box-shadow: var(--in); }
+.emo { box-shadow: var(--up-sm); }
+.emo.on { box-shadow: var(--in); border-color: var(--hit); }
+.toast { box-shadow: var(--up); }
