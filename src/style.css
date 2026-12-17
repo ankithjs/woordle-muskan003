@@ -384,3 +384,6 @@ dialog { border: 0; box-shadow: var(--up); }
 #hint-btn { grid-column: 1 / 3; }
 #next-btn { grid-column: 4 / 6; }
 .tools:has(#hint-btn[hidden]) #next-btn { grid-column: 2 / 5; }
+
+/* Typed (unsubmitted) letters get the white key face so they stand out */
+.tile.filled:not(.revealed) { background: var(--keyface); }
